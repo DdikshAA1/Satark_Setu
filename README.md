@@ -104,9 +104,11 @@ Satark Setu/
 ├── database.py                 # SQLite layer with privacy redaction
 ├── run.py                      # Production / dev launcher script
 ├── requirements.txt            # Python dependencies
-├── COVEXCODE_DEV_LOG.md        # Hackathon tool compliance log
+├── vercel.json                 # Vercel serverless deployment configuration
 ├── services/
-│   ├── detector.py             # Smart Scam Detector (Heuristic + ML)
+│   ├── bank_metadata.py        # TRAI DLT headers & bank metadata extraction
+│   ├── live_bank_verifier.py   # Live RBI IFSC & Cloudflare DNS bank verifier
+│   ├── detector.py             # Smart Scam Detector (Heuristic + ML + AI)
 │   ├── ml_classifier.py        # Scikit-learn TF-IDF + Logistic Regression
 │   ├── upi_guard.py            # UPI Fraud Guard & Golden Rule logic
 │   ├── url_scanner.py          # URL Safety Scanner (structure audit)
@@ -135,7 +137,7 @@ Satark Setu/
 │   ├── url_scanner.html        # URL Safety Scanner module
 │   ├── emergency.html          # Emergency Response Assistant module
 │   ├── dashboard.html          # Safety Dashboard with Chart.js
-│   ├── about.html              # Project vision & HackNova problem statement
+│   ├── about.html              # Project vision & financial inclusion mission
 │   ├── 404.html                # Not Found page
 │   └── 500.html                # Error page
 └── tests/
@@ -162,7 +164,7 @@ pip install -r requirements.txt
 ```
 
 ### 3. Run Automated Tests
-Execute the 18 automated test suites covering all required scenarios:
+Execute the 27 automated test cases covering all core fraud and live bank verification scenarios:
 ```bash
 python -m unittest tests/test_satark_setu.py -v
 ```
@@ -176,7 +178,7 @@ Open your browser and navigate to:
 
 ---
 
-## 🧪 Demonstration Walkthrough for Hackathon Judges
+## 🧪 Guided Product Walkthrough
 
 Satark Setu includes one-click sample scenarios on each page to demonstrate real-world detection:
 
@@ -227,17 +229,6 @@ Satark Setu includes one-click sample scenarios on each page to demonstrate real
 
 ---
 
-## 📋 Hackathon Compliance (Covexcode Status)
-
-Per Section 11 of the problem statement:
-- Covexcode was not accessible in the current local environment.
-- Initial development, testing, and delivery were completed transparently using Antigravity.
-- No synthetic or fabricated Covexcode logs have been created.
-- A dedicated audit log is maintained in **`COVEXCODE_DEV_LOG.md`**.
-- The codebase is clean, modular, and ready for immediate Covexcode inspection and refinement.
-
----
-
-*Satark Setu — Built with pride for HackNova 2026.*  
-*Empowering every Indian to Think Before They Trust.*
+*Satark Setu — Think Before You Trust.*  
+*Empowering every Indian to stay safe in digital payments.*
 
