@@ -96,19 +96,19 @@ class SmartScamDetector:
     # Legitimate markers commonly found in standard Indian transactional alerts
     LEGITIMATE_PATTERNS = {
         'normal_debit_notification': [
-            r'(?i)\b(debited\s*(for|by|with)?\s*(inr|rs\.?)\s*\d+[\.,]?\d*)\b',
-            r'(?i)\b(paid\s*(rs\.?|inr)\s*\d+[\.,]?\d*\s*to)\b',
-            r'(?i)\b(spent\s*(rs\.?|inr)\s*\d+)\b'
+            r'(?i)\b(debited|withdrawn|spent|paid|deducted)\s*(for|by|with|from\s*a\/c|amount\s*of)?\s*(inr|rs\.?|₹)\s*\d+[\.,]?\d*\b',
+            r'(?i)\b(inr|rs\.?|₹)\s*\d[\d,\.]*\s*(has\s*been|is)?\s*(debited|withdrawn|spent|paid|deducted)\b',
+            r'(?i)\b(paid\s*(rs\.?|inr|₹)\s*\d+[\.,]?\d*\s*to)\b'
         ],
         'normal_credit_notification': [
-            r'(?i)\b(credited\s*(with|for|by)?\s*(inr|rs\.?)\s*\d+[\.,]?\d*)\b',
-            r'(?i)\b(received\s*(rs\.?|inr)\s*\d+[\.,]?\d*\s*from)\b'
+            r'(?i)\b(credited|received|deposited)\s*(with|for|by|amount\s*of)?\s*(inr|rs\.?|₹)\s*\d+[\.,]?\d*\b',
+            r'(?i)\b(inr|rs\.?|₹)\s*\d[\d,\.]*\s*(has\s*been|is)?\s*(credited|received|deposited)\b'
         ],
         'has_balance': [
-            r'(?i)\b(avail(able)?\s*bal(ance)?|total\s*bal|updated\s*bal(ance)?)\s*[:\-]?\s*(inr|rs\.?)\s*\d+[\.,]?\d*\b'
+            r'(?i)\b(avail(able)?\s*bal(ance)?|avl\s*bal|total\s*bal|updated\s*bal(ance)?|clear\s*bal|bal(ance)?)\s*(is|in\s+[a-z0-9\s]+)?[:\-]?\s*(inr|rs\.?|₹)\s*\d+[\d,\.]*\b'
         ],
         'has_official_tollfree': [
-            r'(?i)\b(1800\d{6,8}|1860\d{6,8}|helpline|customer\s*care\s*1800)\b',
+            r'(?i)\b(1800\d{5,8}|1860\d{5,8}|helpline|customer\s*care\s*1800)\b',
             r'(?i)\b(if\s*not\s*done\s*by\s*you|sms\s*block\s*to\s*\d{5,6})\b'
         ]
     }
@@ -124,14 +124,26 @@ class SmartScamDetector:
         'lottery_claim': 80,
         'remote_access_app': 86,
         'otp_request': 85,
-        'apk_download_prompt': 82
+        'apk_download_prompt': 82,
+        'invalid_ifsc_code': 90,
+        'bank_ifsc_mismatch': 88,
+        'sender_bank_mismatch': 86,
+        'official_domain_mismatch': 88,
+        'promotional_header_security_claim': 85
     }
 
     @classmethod
-    def analyze_message(cls, text: str, lang: str = 'en', sender: Optional[str] = None) -> Dict[str, Any]:
+    def analyze_message(
+        cls,
+        text: str,
+        lang: str = 'en',
+        sender: Optional[str] = None,
+        ifsc: Optional[str] = None,
+        allow_network: bool = True
+    ) -> Dict[str, Any]:
         """
         Analyze an input text for fraud indicators and return an explainable risk dossier.
-        Supports optional sender ID / TRAI DLT header for bank metadata verification.
+        Supports optional sender ID / TRAI DLT header and IFSC code for live RBI bank registry verification.
         """
         if not text or not text.strip():
             return {
@@ -150,8 +162,13 @@ class SmartScamDetector:
         cleaned_text = text.strip()
         detected_indicators = []
 
-        # Run Bank Metadata & TRAI DLT Header Evaluation
-        bank_eval = BankMetadataAnalyzer.evaluate_spam_authenticity(cleaned_text, sender)
+        # Run Bank Metadata, TRAI DLT Header & Live RBI Registry Evaluation
+        bank_eval = BankMetadataAnalyzer.evaluate_spam_authenticity(
+            cleaned_text,
+            sender=sender,
+            explicit_ifsc=ifsc,
+            allow_network=allow_network
+        )
         sender_analysis = bank_eval.get('sender_analysis', {})
         extracted_metadata = bank_eval.get('extracted_metadata', {})
 
@@ -174,6 +191,10 @@ class SmartScamDetector:
         if extracted_metadata.get('personal_callback_number') and 'personal_number_callback' not in detected_indicators:
             detected_indicators.append('personal_number_callback')
 
+        for mflag in bank_eval.get('mismatch_flags', []):
+            if mflag not in detected_indicators:
+                detected_indicators.append(mflag)
+
         sender_type = sender_analysis.get('sender_type')
         if sender_type in ('PERSONAL_MOBILE_NUMBER', 'INTERNATIONAL_NUMBER'):
             # If sender is a personal mobile number, sending bank alerts, KYC demands, or utility disconnection threats is illegal under TRAI
@@ -181,13 +202,24 @@ class SmartScamDetector:
                 if 'unofficial_sender_mobile' not in detected_indicators:
                     detected_indicators.append('unofficial_sender_mobile')
 
-        if sender_analysis.get('is_registered_bank_header'):
+        if sender_analysis.get('is_registered_bank_header') and 'promotional_header_security_claim' not in detected_indicators:
             if 'dlt_verified_header' not in legit_indicators:
                 legit_indicators.append('dlt_verified_header')
 
         if extracted_metadata.get('has_masked_account'):
             if 'masked_account_verified' not in legit_indicators:
                 legit_indicators.append('masked_account_verified')
+
+        if bank_eval.get('live_bank_verification', {}).get('live_verified') and not bank_eval.get('mismatch_flags') and not detected_indicators:
+            if 'live_rbi_bank_verified' not in legit_indicators:
+                legit_indicators.append('live_rbi_bank_verified')
+
+        # Also recognize transactional type extracted by BankMetadataAnalyzer
+        txn_type = extracted_metadata.get('transaction_type')
+        if txn_type == 'DEBIT' and 'normal_debit_notification' not in legit_indicators:
+            legit_indicators.append('normal_debit_notification')
+        elif txn_type == 'CREDIT' and 'normal_credit_notification' not in legit_indicators:
+            legit_indicators.append('normal_credit_notification')
 
         # ML inference
         classifier = ScamClassifier.get_instance()
@@ -285,13 +317,19 @@ class SmartScamDetector:
         action_plan = NextBestActionEngine.generate_action_plan(category_key, risk_level, detected_indicators, lang)
 
         # AI LLM Deep Analysis Layer (Google Gemini)
+        # Skip slow external LLM calls when TRAI DLT + Bank Metadata + RBI registry already confirm an authentic bank alert
         gemini_result = None
         psychological_tactics = []
         ai_enhanced = False
-        try:
-            gemini_result = GeminiScamAnalyzer.analyze_threat(cleaned_text, lang)
-        except Exception:
-            gemini_result = None
+        skip_llm_for_verified_bank = (
+            bank_eval.get('classification') == 'VERIFIED_LEGITIMATE_BANK_ALERT'
+            and not detected_indicators
+        )
+        if allow_network and not skip_llm_for_verified_bank:
+            try:
+                gemini_result = GeminiScamAnalyzer.analyze_threat(cleaned_text, lang)
+            except Exception:
+                gemini_result = None
 
         if gemini_result and isinstance(gemini_result, dict):
             ai_enhanced = True
@@ -310,7 +348,7 @@ class SmartScamDetector:
             else:
                 risk_level = 'LOW'
 
-            if gemini_result.get('explanation') and not (bank_eval.get('classification') == 'VERIFIED_LEGITIMATE_BANK_ALERT'):
+            if gemini_result.get('explanation') and not (bank_eval.get('classification') == 'VERIFIED_LEGITIMATE_BANK_ALERT') and not bank_eval.get('mismatch_flags'):
                 explanation = gemini_result['explanation']
             
             if gemini_result.get('what_to_avoid') and len(gemini_result['what_to_avoid']) > 0:
@@ -330,19 +368,35 @@ class SmartScamDetector:
             'ml_confidence': round(ml_fraud_prob, 2),
             'ai_enhanced': ai_enhanced,
             'psychological_tactics': psychological_tactics,
-            'ai_model': 'Gemini AI (Flash-Lite)' if ai_enhanced else None,
+            'ai_model': 'Gemini AI (Flash-Lite)' if ai_enhanced else ('RBI & TRAI Bank Verifier' if bank_eval.get('live_bank_verification', {}).get('live_verified') else None),
             'bank_metadata': bank_eval
         }
 
     @staticmethod
     def _generate_explanation(risk: str, cat: str, suspicious: List[str], legit: List[str], lang: str, bank_eval: Optional[Dict[str, Any]] = None) -> str:
         sender_analysis = (bank_eval or {}).get('sender_analysis', {})
+        mismatch_flags = (bank_eval or {}).get('mismatch_flags', [])
+
+        if 'invalid_ifsc_code' in mismatch_flags or 'bank_ifsc_mismatch' in mismatch_flags:
+            ifsc_info = (bank_eval or {}).get('live_bank_verification', {}).get('explicit_ifsc_lookup') or {}
+            ifsc_code = ifsc_info.get('ifsc', 'IFSC')
+            if lang == 'hi':
+                return f"लाइव आरबीआई (RBI) IFSC डेटाबेस जांच में विसंगति मिली है ({ifsc_code})। संदेश में दावा किया गया बैंक और आधिकारिक IFSC विवरण मेल नहीं खाते।"
+            return f"Live RBI IFSC directory check detected a mismatch or non-existent IFSC code ({ifsc_code}). The claimed bank does not match official RBI bank records."
+
+        if 'official_domain_mismatch' in mismatch_flags or 'sender_bank_mismatch' in mismatch_flags:
+            if lang == 'hi':
+                return "संदेश में मौजूद बैंक का नाम, प्रेषक आईडी या वेबसाइट लिंक आधिकारिक बैंक रिकॉर्ड से मेल नहीं खाता। यह बैंक के नाम पर फिशिंग धोखाधड़ी का स्पष्ट संकेत है।"
+            return "Cross-verification against official Indian bank records found a mismatch between the claimed bank, sender header, or embedded domain link."
+
         if bank_eval and bank_eval.get('classification') == 'VERIFIED_LEGITIMATE_BANK_ALERT':
             bank_name = sender_analysis.get('bank_name') or 'Bank'
             header = sender_analysis.get('raw_sender') or 'TRAI DLT'
+            live_ok = bank_eval.get('live_bank_verification', {}).get('live_verified')
             if lang == 'hi':
                 return f"यह संदेश {bank_name} के ट्राई (TRAI) पंजीकृत आधिकारिक हेडर ({header}) और सुरक्षित मास्क किए गए खाते से भेजा गया वैध लेनदेन अलर्ट है।"
-            return f"Verified authentic financial alert sent via TRAI DLT registered header ({header}) for {bank_name} referencing legitimate masked account metadata."
+            suffix = " Verified live against official RBI & DNS bank records." if live_ok else ""
+            return f"Verified authentic financial alert sent via TRAI DLT registered header ({header}) for {bank_name} referencing legitimate masked account metadata.{suffix}"
         
         if 'unofficial_sender_mobile' in suspicious:
             raw_sender = sender_analysis.get('raw_sender', 'personal mobile number')

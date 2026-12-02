@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('scamDetectorForm');
   const messageInput = document.getElementById('messageInput');
   const senderInput = document.getElementById('senderInput');
+  const ifscInput = document.getElementById('ifscInput');
   const submitBtn = document.getElementById('analyzeBtn');
   const clearBtn = document.getElementById('clearBtn');
   const resultPanel = document.getElementById('analysisResultPanel');
@@ -22,15 +23,13 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       const sampleText = btn.getAttribute('data-sample');
       const sampleSender = btn.getAttribute('data-sender');
+      const sampleIfsc = btn.getAttribute('data-ifsc');
       if (sampleText) {
         messageInput.value = sampleText;
-        if (senderInput && sampleSender) {
-          senderInput.value = sampleSender;
-        } else if (senderInput) {
-          senderInput.value = '';
-        }
+        if (senderInput) senderInput.value = sampleSender || '';
+        if (ifscInput) ifscInput.value = sampleIfsc || '';
         messageInput.focus();
-        SatarkApp.showToast(currentLang === 'hi' ? 'नमूना संदेश एवं प्रेषक लोड किया गया!' : 'Sample message & sender header loaded!', 'info');
+        SatarkApp.showToast(currentLang === 'hi' ? 'नमूना संदेश एवं बैंक विवरण लोड किया गया!' : 'Sample message & bank details loaded!', 'info');
       }
     });
   });
@@ -39,6 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearBtn.addEventListener('click', () => {
       messageInput.value = '';
       if (senderInput) senderInput.value = '';
+      if (ifscInput) ifscInput.value = '';
       if (resultPanel) resultPanel.classList.remove('visible');
       messageInput.focus();
     });
@@ -48,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const text = messageInput.value.trim();
     const sender = senderInput ? senderInput.value.trim() : '';
+    const ifsc = ifscInput ? ifscInput.value.trim().toUpperCase() : '';
 
     if (!text) {
       SatarkApp.showToast(currentLang === 'hi' ? 'कृपया जांचने के लिए कोई संदेश दर्ज करें।' : 'Please enter a message to analyze.', 'warning');
@@ -60,14 +61,14 @@ document.addEventListener('DOMContentLoaded', () => {
     submitBtn.disabled = true;
     submitBtn.innerHTML = `
       <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="width: 13px; height: 13px; border: 2px solid #FFFFFF; border-top-color: transparent; border-radius: 50%; display: inline-block; animation: spin 0.6s linear infinite;"></span>
-      <span>${currentLang === 'hi' ? 'जांच जारी है...' : 'Analyzing text...'}</span>
+      <span>${currentLang === 'hi' ? 'बैंक रजिस्ट्री एवं संदेश जांच जारी है...' : 'Verifying with bank registries...'}</span>
     `;
 
     try {
       const response = await fetch('/api/detect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text, sender: sender, lang: currentLang })
+        body: JSON.stringify({ text: text, sender: sender, ifsc: ifsc, lang: currentLang })
       });
 
       const resData = await response.json();
@@ -177,17 +178,59 @@ document.addEventListener('DOMContentLoaded', () => {
         authBadge = `<span class="badge" style="background:#F0F2F1; color:var(--text-secondary);"><i data-lucide="help-circle" style="width:12px;height:12px;"></i> ${currentLang === 'hi' ? 'अनिश्चित संचार' : 'Unverified Communication'}</span>`;
       }
 
+      const liveBank = bm.live_bank_verification || {};
+      const rbiRec = liveBank.explicit_ifsc_lookup || (liveBank.institution_check && liveBank.institution_check.rbi_ifsc_record) || null;
+      let liveBankBlock = '';
+      if (rbiRec && rbiRec.valid === true) {
+        liveBankBlock = `
+          <div style="margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #F4FAF8; border: 1px solid #CBE7DF; font-size: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 4px;">
+              <strong style="color: #1F6E5F; display: flex; align-items: center; gap: 5px;">
+                <i data-lucide="globe" style="width: 13px; height: 13px;"></i>
+                ${currentLang === 'hi' ? 'लाइव आरबीआई (RBI) बैंक रजिस्ट्री डेटा' : 'Live RBI Bank Registry Data'}
+              </strong>
+              <span style="font-size: 10.5px; color: var(--text-muted); font-family: monospace;">${rbiRec.source || 'ifsc.razorpay.com'}</span>
+            </div>
+            <div style="color: var(--text-primary); line-height: 1.5;">
+              <strong>${rbiRec.bank || ''}</strong> • ${rbiRec.branch || ''} (${rbiRec.ifsc || ''})
+              ${rbiRec.city ? ` • ${rbiRec.city}, ${rbiRec.state || ''}` : ''}
+              <div style="margin-top: 3px; font-size: 11px; color: var(--text-secondary);">
+                UPI: <strong>${rbiRec.upi ? 'Active' : 'No'}</strong> | IMPS: <strong>${rbiRec.imps ? 'Active' : 'No'}</strong> | NEFT: <strong>${rbiRec.neft ? 'Active' : 'No'}</strong>
+                ${rbiRec.contact ? ` | Branch Contact: <span style="font-family: monospace;">${rbiRec.contact}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (rbiRec && rbiRec.valid === false) {
+        liveBankBlock = `
+          <div style="margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #FDF2F2; border: 1px solid #F5C6C6; font-size: 12px; color: #902626;">
+            <strong><i data-lucide="alert-octagon" style="width: 13px; height: 13px; vertical-align: -2px;"></i> Live RBI Registry Mismatch:</strong> ${rbiRec.reason}
+          </div>
+        `;
+      }
+
+      const aaInfo = liveBank.account_aggregator || {};
+      const aaNote = aaInfo.explanation ? `
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-subtle); font-size: 11px; color: var(--text-muted); display: flex; align-items: flex-start; gap: 6px;">
+          <i data-lucide="info" style="width: 12px; height: 12px; flex-shrink: 0; margin-top: 2px;"></i>
+          <span>${aaInfo.explanation}</span>
+        </div>
+      ` : '';
+
       bankMetaHtml = `
         <div style="background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px 16px; margin-top: 14px;">
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
             <div style="display: flex; align-items: center; gap: 6px;">
               <i data-lucide="landmark" style="width: 15px; height: 15px; color: var(--brand-teal);"></i>
-              <span style="font-size: 13px; font-weight: 700; color: var(--brand-navy);">${currentLang === 'hi' ? 'बैंक मेटाडेटा एवं प्रेषक सत्यापन' : 'Bank Account Metadata & TRAI Sender Verification'}</span>
+              <span style="font-size: 13px; font-weight: 700; color: var(--brand-navy);">${currentLang === 'hi' ? 'बैंक मेटाडेटा एवं लाइव रजिस्ट्री सत्यापन' : 'Bank Metadata & Live Registry Verification'}</span>
             </div>
             <div>${authBadge}</div>
           </div>
 
-          <div style="margin-bottom: 10px;">${senderStatusBadge}</div>
+          <div style="margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+            ${senderStatusBadge}
+            ${sa.trai_category ? `<span class="badge" style="background:#F8F9FA; color:var(--text-secondary); border:1px solid var(--border-subtle); font-size:11px;">TRAI Category: ${sa.trai_category}</span>` : ''}
+          </div>
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; background: #F8F9FA; padding: 10px; border-radius: 6px; font-size: 12px; margin-bottom: 8px;">
             <div>
@@ -208,6 +251,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
 
+          ${liveBankBlock}
+
           ${(bm.legitimate_signals && bm.legitimate_signals.length > 0) ? `
             <div style="font-size: 11.5px; color: #1F6E5F; margin-top: 6px;">
               ${bm.legitimate_signals.map(s => `<div style="display: flex; align-items: center; gap: 4px; margin-bottom: 2px;"><i data-lucide="check" style="width: 12px; height: 12px;"></i> <span>${s}</span></div>`).join('')}
@@ -219,6 +264,8 @@ document.addEventListener('DOMContentLoaded', () => {
               ${bm.spam_signals.map(s => `<div style="display: flex; align-items: center; gap: 4px; margin-bottom: 2px;"><i data-lucide="alert-triangle" style="width: 12px; height: 12px;"></i> <span>${s}</span></div>`).join('')}
             </div>
           ` : ''}
+
+          ${aaNote}
         </div>
       `;
     }

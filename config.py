@@ -28,3 +28,8 @@ class Config:
     PORT = int(os.environ.get('PORT', 5000))
     HOST = os.environ.get('HOST', '127.0.0.1')
     GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '').strip()
+    # Optional RBI Account Aggregator (Setu AA / Sahamati) credentials for live consented FI access
+    SETU_AA_CLIENT_ID = os.environ.get('SETU_AA_CLIENT_ID', '').strip()
+    SETU_AA_CLIENT_SECRET = os.environ.get('SETU_AA_CLIENT_SECRET', '').strip()
+    SETU_AA_PRODUCT_INSTANCE_ID = os.environ.get('SETU_AA_PRODUCT_INSTANCE_ID', '').strip()
+    SETU_AA_BASE_URL = os.environ.get('SETU_AA_BASE_URL', 'https://fiu-sandbox.setu.co').strip()

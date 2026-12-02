@@ -15,6 +15,8 @@ from services.upi_guard import UPIFraudGuard
 from services.url_scanner import URLSafetyScanner
 from services.emergency import EmergencyResponseAssistant
 from services.localization import TRANSLATIONS, get_text
+from services.live_bank_verifier import LiveBankDataClient
+from services.bank_metadata import BankMetadataAnalyzer
 import database
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
@@ -91,9 +93,10 @@ def detect_scam():
     data = request.get_json(silent=True) or {}
     text = data.get('text', '')
     sender = data.get('sender', '').strip() if data.get('sender') else None
+    ifsc = data.get('ifsc', '').strip() if data.get('ifsc') else None
     lang = data.get('lang', 'en')
 
-    result = SmartScamDetector.analyze_message(text, lang=lang, sender=sender)
+    result = SmartScamDetector.analyze_message(text, lang=lang, sender=sender, ifsc=ifsc)
 
     # Safely log analysis to database if there was actual input
     if text and text.strip():
@@ -113,6 +116,42 @@ def detect_scam():
             pass
 
     return jsonify({'success': True, 'data': result})
+
+@api_bp.route('/bank/verify', methods=['GET', 'POST'])
+def verify_bank_live():
+    """Verify an IFSC code or TRAI DLT sender header live against RBI/TRAI records."""
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        ifsc = (data.get('ifsc') or '').strip()
+        sender = (data.get('sender') or '').strip()
+    else:
+        ifsc = (request.args.get('ifsc') or '').strip()
+        sender = (request.args.get('sender') or '').strip()
+
+    ifsc_result = LiveBankDataClient.lookup_ifsc(ifsc) if ifsc else None
+    sender_result = BankMetadataAnalyzer.verify_sender_header(sender) if sender else None
+    institution_result = None
+    if sender_result and sender_result.get('bank_key'):
+        institution_result = LiveBankDataClient.verify_bank_institution(sender_result['bank_key'])
+    elif ifsc_result and ifsc_result.get('valid'):
+        bkey = LiveBankDataClient.resolve_bank_key_from_ifsc(ifsc)
+        if bkey:
+            institution_result = LiveBankDataClient.verify_bank_institution(bkey)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'ifsc_lookup': ifsc_result,
+            'sender_verification': sender_result,
+            'institution_verification': institution_result,
+            'account_aggregator': LiveBankDataClient.check_account_aggregator_status()
+        }
+    })
+
+@api_bp.route('/bank/aa-status', methods=['GET'])
+def get_aa_status():
+    """Return RBI Account Aggregator integration status."""
+    return jsonify({'success': True, 'data': LiveBankDataClient.check_account_aggregator_status()})
 
 @api_bp.route('/upi-guard', methods=['POST'])
 def check_upi():

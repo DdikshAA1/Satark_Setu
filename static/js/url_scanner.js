@@ -148,6 +148,12 @@ document.addEventListener('DOMContentLoaded', () => {
               <div style="color: var(--text-muted); font-size: 10.5px; font-weight: 700;">TOP-LEVEL DOMAIN</div>
               <div style="font-weight: 700; color: var(--brand-navy); margin-top: 2px;">.${parsed.tld || 'com'}</div>
             </div>
+            <div>
+              <div style="color: var(--text-muted); font-size: 10.5px; font-weight: 700;">LIVE DNS RESOLUTION</div>
+              <div style="font-weight: 700; color: var(--brand-navy); margin-top: 2px;">
+                ${data.dns_verification && data.dns_verification.live_fetched ? (data.dns_verification.resolves ? `Active (${(data.dns_verification.ip_addresses || [])[0] || 'A Record'})` : 'Unresolved Domain') : 'Structural Mode'}
+              </div>
+            </div>
           </div>
         </div>
       </div>

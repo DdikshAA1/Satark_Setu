@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from typing import Dict, Any, List
 from services.nba_engine import NextBestActionEngine
 from services.localization import get_text, get_indicator_label, get_category_label
+from services.live_bank_verifier import LiveBankDataClient
 
 class URLSafetyScanner:
 
@@ -48,9 +49,10 @@ class URLSafetyScanner:
     ]
 
     @classmethod
-    def scan_url(cls, raw_url: str, lang: str = 'en') -> Dict[str, Any]:
+    def scan_url(cls, raw_url: str, lang: str = 'en', allow_network: bool = True) -> Dict[str, Any]:
         """
-        Analyze the URL structure safely without network requests.
+        Analyze the URL structure safely without visiting or executing the HTTP target.
+        Optionally queries safe DNS A records via Cloudflare DoH (1.1.1.1).
         """
         if not raw_url or not raw_url.strip():
             return {
@@ -103,6 +105,7 @@ class URLSafetyScanner:
                 break
 
         if is_known_trusted:
+            dns_check = LiveBankDataClient.verify_domain_dns(hostname, allow_network=allow_network)
             score = 5
             risk_level = 'LOW'
             explanation = (
@@ -119,6 +122,7 @@ class URLSafetyScanner:
                 'indicator_details': [{'code': 'trusted_domain', 'label': f'Verified Official Domain: {hostname}', 'type': 'safe'}],
                 'explanation': explanation,
                 'action_plan': NextBestActionEngine.generate_action_plan('legitimate_bank', 'LOW', [], lang),
+                'dns_verification': dns_check,
                 'url_parsed': {
                     'hostname': hostname,
                     'scheme': scheme,
@@ -209,6 +213,7 @@ class URLSafetyScanner:
 
         category_key = 'fake_kyc' if found_brand else 'suspicious_url'
         action_plan = NextBestActionEngine.generate_action_plan(category_key, risk_level, detected_indicators, lang)
+        dns_check = LiveBankDataClient.verify_domain_dns(hostname, allow_network=allow_network) if hostname and not re.match(ip_pattern, hostname) else None
 
         return {
             'risk_level': risk_level,
@@ -219,6 +224,7 @@ class URLSafetyScanner:
             'indicator_details': indicator_details,
             'explanation': explanation,
             'action_plan': action_plan,
+            'dns_verification': dns_check,
             'url_parsed': {
                 'hostname': hostname,
                 'scheme': scheme,

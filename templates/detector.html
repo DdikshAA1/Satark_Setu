@@ -34,26 +34,38 @@
         <button type="button" class="sample-pill" data-sender="+91 9123456789" data-sample="Cyber Crime Branch: A digital arrest warrant has been issued in your name for illegal parcel. Connect on WhatsApp video call immediately.">
           🚨 {{ 'डिजिटल अरेस्ट' if current_lang == 'hi' else 'Digital Arrest Call' }}
         </button>
-        <button type="button" class="sample-pill" data-sender="AD-HDFCBK" data-sample="Your A/C XX4589 is debited for INR 1,500.00 on 24-Nov-26 by UPI/334455667788/Swiggy. Available Bal: INR 35,420.50. - HDFC Bank">
-          ✅ {{ 'वैध बैंक अलर्ट (TRAI DLT)' if current_lang == 'hi' else 'Verified Bank (TRAI DLT)' }}
+        <button type="button" class="sample-pill" data-sender="AD-HDFCBK-S" data-ifsc="HDFC0000240" data-sample="Your A/C XX4589 is debited for INR 1,500.00 on 24-Nov-26 by UPI/334455667788/Swiggy. Available Bal: INR 35,420.50. - HDFC Bank">
+          ✅ {{ 'वैध बैंक अलर्ट (TRAI + RBI Live)' if current_lang == 'hi' else 'Verified Bank (TRAI + RBI Live)' }}
         </button>
       </div>
     </div>
 
     <form id="scamDetectorForm">
-      <div style="margin-bottom: 14px;">
-        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
-          <label class="form-label" for="senderInput" style="margin: 0;">
-            <i data-lucide="phone-call" style="width: 14px; height: 14px; vertical-align: -2px;"></i>
-            <span>{{ 'एसएमएस प्रेषक आईडी / मोबाइल नंबर (वैकल्पिक)' if current_lang == 'hi' else 'SMS Sender ID / Header (Optional)' }}</span>
-          </label>
-          <span style="font-size: 11px; color: var(--text-muted);">{{ 'ट्राई (TRAI) DLT सत्यापन' if current_lang == 'hi' else 'TRAI DLT Verification' }}</span>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+            <label class="form-label" for="senderInput" style="margin: 0;">
+              <i data-lucide="phone-call" style="width: 14px; height: 14px; vertical-align: -2px;"></i>
+              <span>{{ 'एसएमएस प्रेषक आईडी (वैकल्पिक)' if current_lang == 'hi' else 'SMS Sender ID / Header (Optional)' }}</span>
+            </label>
+            <span style="font-size: 11px; color: var(--text-muted);">{{ 'TRAI DLT' }}</span>
+          </div>
+          <input type="text" id="senderInput" class="form-control" placeholder="{{ 'उदा: AD-HDFCBK-S, VK-SBIINB या +91 9876543210' if current_lang == 'hi' else 'e.g. AD-HDFCBK-S, VK-SBIINB, or +91 9876543210' }}" style="font-family: monospace; font-size: 13.5px;">
         </div>
-        <input type="text" id="senderInput" class="form-control" placeholder="{{ 'उदा: AD-HDFCBK, VK-SBIINB या व्यक्तिगत नंबर जैसे +91 9876543210' if current_lang == 'hi' else 'e.g. AD-HDFCBK, VK-SBIINB, or personal number +91 9876543210' }}" style="font-family: monospace; font-size: 13.5px;">
-        <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">
-          {{ 'भारतीय बैंक केवल 6-अक्षरों के TRAI हेडर (जैसे AD-HDFCBK) से संदेश भेजते हैं; कभी भी 10-अंकों के मोबाइल नंबर से नहीं।' if current_lang == 'hi' else 'Banks legally send SMS from registered 6-char TRAI headers (e.g. AD-HDFCBK); never from 10-digit mobile numbers.' }}
-        </span>
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+            <label class="form-label" for="ifscInput" style="margin: 0;">
+              <i data-lucide="landmark" style="width: 14px; height: 14px; vertical-align: -2px;"></i>
+              <span>{{ 'बैंक IFSC कोड (वैकल्पिक)' if current_lang == 'hi' else 'Bank IFSC Code (Optional)' }}</span>
+            </label>
+            <span style="font-size: 11px; color: var(--brand-teal); font-weight: 600;">{{ 'लाइव RBI जांच' if current_lang == 'hi' else 'Live RBI Check' }}</span>
+          </div>
+          <input type="text" id="ifscInput" class="form-control" maxlength="11" placeholder="{{ 'उदा: HDFC0000240, SBIN0000691' if current_lang == 'hi' else 'e.g. HDFC0000240, SBIN0000691' }}" style="font-family: monospace; font-size: 13.5px; text-transform: uppercase;">
+        </div>
       </div>
+      <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: -8px; margin-bottom: 12px;">
+        {{ 'भारतीय बैंक 6-अक्षरों के TRAI हेडर (जैसे AD-HDFCBK-S) से संदेश भेजते हैं; IFSC दर्ज करने पर लाइव आरबीआई बैंक रिकॉर्ड से सत्यापन होता है।' if current_lang == 'hi' else 'Banks send SMS from 6-char TRAI headers (e.g. AD-HDFCBK-S); IFSC triggers live verification against the RBI bank branch registry.' }}
+      </span>
 
       <div class="form-group">
         <label class="form-label" for="messageInput">

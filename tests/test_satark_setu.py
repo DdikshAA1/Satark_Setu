@@ -274,6 +274,57 @@ class TestSatarkSetu(unittest.TestCase):
         self.assertEqual(data['data']['bank_metadata']['classification'], 'VERIFIED_LEGITIMATE_BANK_ALERT')
         self.assertFalse(data['data']['bank_metadata']['is_spam'])
 
+    def test_23_modern_trai_3part_header_and_amount_first_alert(self):
+        sender = 'VM-SBIINB-S'
+        msg = 'Rs 450.00 debited from your A/C **9876 on 23-Nov-26 through UPI. Bal: Rs 12,300.00. If not done by you, SMS BLOCK to 567676 - SBI'
+        res = SmartScamDetector.analyze_message(msg, lang='en', sender=sender, allow_network=False)
+
+        self.assertEqual(res['risk_level'], 'LOW')
+        self.assertEqual(res['bank_metadata']['classification'], 'VERIFIED_LEGITIMATE_BANK_ALERT')
+        self.assertEqual(res['bank_metadata']['sender_analysis']['trai_suffix'], 'S')
+        self.assertEqual(res['bank_metadata']['extracted_metadata']['transaction_type'], 'DEBIT')
+        self.assertEqual(res['bank_metadata']['extracted_metadata']['account_number'], '**9876')
+        self.assertEqual(res['bank_metadata']['extracted_metadata']['balance_extracted'], 'INR 12,300.00')
+
+    def test_24_promotional_header_misuse_detection(self):
+        sender = 'JK-HDFCBK-P'
+        msg = 'Urgent: Your HDFC bank account will be blocked today. Update KYC immediately.'
+        res = SmartScamDetector.analyze_message(msg, lang='en', sender=sender, allow_network=False)
+
+        self.assertEqual(res['risk_level'], 'HIGH')
+        self.assertIn('promotional_header_security_claim', res['indicators'])
+        self.assertTrue(res['bank_metadata']['is_spam'])
+
+    def test_25_sender_bank_vs_body_mismatch(self):
+        sender = 'AD-HDFCBK-S'
+        msg = 'Dear SBI User, your SBI account is suspended. Update KYC immediately.'
+        res = SmartScamDetector.analyze_message(msg, lang='en', sender=sender, allow_network=False)
+
+        self.assertEqual(res['risk_level'], 'HIGH')
+        self.assertIn('sender_bank_mismatch', res['indicators'])
+        self.assertTrue(res['bank_metadata']['is_spam'])
+
+    def test_26_official_domain_mismatch(self):
+        sender = 'AD-SBIINB-S'
+        msg = 'SBI Alert: Your KYC is pending. Update at http://sbi-kyc-verify.top immediately.'
+        res = SmartScamDetector.analyze_message(msg, lang='en', sender=sender, allow_network=False)
+
+        self.assertEqual(res['risk_level'], 'HIGH')
+        self.assertIn('official_domain_mismatch', res['indicators'])
+
+    def test_27_api_bank_verify_and_aa_status(self):
+        res_aa = self.client.get('/api/bank/aa-status')
+        self.assertEqual(res_aa.status_code, 200)
+        aa_json = res_aa.get_json()
+        self.assertTrue(aa_json['success'])
+        self.assertIn('framework', aa_json['data'])
+
+        res_ver = self.client.get('/api/bank/verify?sender=AD-HDFCBK-S')
+        self.assertEqual(res_ver.status_code, 200)
+        ver_json = res_ver.get_json()
+        self.assertTrue(ver_json['success'])
+        self.assertTrue(ver_json['data']['sender_verification']['is_registered_bank_header'])
+
 if __name__ == '__main__':
     unittest.main()
 

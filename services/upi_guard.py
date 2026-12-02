@@ -10,6 +10,7 @@ import re
 from typing import Dict, Any, List
 from services.nba_engine import NextBestActionEngine
 from services.localization import get_text, get_indicator_label, get_category_label
+from services.live_bank_verifier import LiveBankDataClient
 
 class UPIFraudGuard:
 
@@ -53,9 +54,17 @@ class UPIFraudGuard:
     }
 
     @classmethod
-    def evaluate_upi_request(cls, text: str, vpa: str = '', amount: str = '', lang: str = 'en') -> Dict[str, Any]:
+    def evaluate_upi_request(
+        cls,
+        text: str,
+        vpa: str = '',
+        amount: str = '',
+        lang: str = 'en',
+        allow_network: bool = True
+    ) -> Dict[str, Any]:
         """
-        Evaluate a UPI payment scenario or collect request for fraud indicators.
+        Evaluate a UPI payment scenario or collect request for fraud indicators
+        and verify sponsor bank PSP handles against live RBI/NPCI bank records.
         """
         combined_text = f"{text} {vpa} {amount}".strip()
         if not combined_text:
@@ -68,23 +77,39 @@ class UPIFraudGuard:
                 'indicator_details': [],
                 'explanation': 'No UPI request details entered.',
                 'action_plan': NextBestActionEngine.generate_action_plan('upi_pin_trap', 'LOW', [], lang),
-                'golden_rule': get_text('upi_pin_golden_rule', lang)
+                'golden_rule': get_text('upi_pin_golden_rule', lang),
+                'sponsor_bank_verification': None
             }
 
         detected_indicators = []
+        safe_indicators = []
         for ind, patterns in cls.UPI_WARNING_PATTERNS.items():
             for p in patterns:
                 if re.search(p, combined_text):
                     detected_indicators.append(ind)
                     break
 
-        # Check VPA structure if provided
+        # Check VPA structure and live NPCI sponsor bank handle if provided
         vpa_clean = vpa.strip().lower()
+        sponsor_bank_verification = None
         if vpa_clean:
             if not re.match(r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$', vpa_clean):
                 detected_indicators.append('unrecognized_upi_handle')
-            elif any(s in vpa_clean for s in ['refund', 'helpdesk', 'support', 'customercare', 'cashback', 'kyc']):
-                detected_indicators.append('brand_impersonation')
+            else:
+                handle_suffix = vpa_clean.split('@', 1)[1]
+                sponsor_key = LiveBankDataClient.NPCI_UPI_HANDLES.get(handle_suffix)
+                if sponsor_key:
+                    safe_indicators.append('verified_npci_handle')
+                    sponsor_bank_verification = LiveBankDataClient.verify_bank_institution(
+                        sponsor_key,
+                        allow_network=allow_network
+                    )
+                    sponsor_bank_verification['upi_handle'] = f"@{handle_suffix}"
+                else:
+                    detected_indicators.append('unrecognized_upi_handle')
+
+                if any(s in vpa_clean for s in ['refund', 'helpdesk', 'support', 'customercare', 'cashback', 'kyc']):
+                    detected_indicators.append('brand_impersonation')
 
         score = 0
         if 'pin_to_receive' in detected_indicators:
@@ -128,6 +153,12 @@ class UPIFraudGuard:
             }
             for ind in detected_indicators
         ]
+        for safe_ind in safe_indicators:
+            indicator_details.append({
+                'code': safe_ind,
+                'label': get_indicator_label(safe_ind, lang),
+                'type': 'safe'
+            })
 
         # Plain language explanation
         if lang == 'hi':
@@ -160,6 +191,7 @@ class UPIFraudGuard:
             'indicator_details': indicator_details,
             'explanation': explanation,
             'action_plan': action_plan,
-            'golden_rule': get_text('upi_pin_golden_rule', lang)
+            'golden_rule': get_text('upi_pin_golden_rule', lang),
+            'sponsor_bank_verification': sponsor_bank_verification
         }
 

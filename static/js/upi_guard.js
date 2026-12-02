@@ -163,6 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
         </div>
+        <div style="font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <span>${data.sponsor_bank_verification && data.sponsor_bank_verification.known_institution ? `${currentLang === 'hi' ? 'पंजीकृत NPCI प्रायोजक बैंक:' : 'Sponsor Bank:'} <strong>${data.sponsor_bank_verification.bank_name}</strong> (${data.sponsor_bank_verification.upi_handle})${data.sponsor_bank_verification.live_verified ? ' • Live RBI Verified' : ''}` : (currentLang === 'hi' ? 'NPCI UPI दिशानिर्देशों के आधार पर सत्यापित।' : 'Evaluated against NPCI UPI safety indicators.')}</span>
+        </div>
       </div>
 
       <!-- UPI SEND vs RECEIVE CARDINAL RULE BANNER -->
