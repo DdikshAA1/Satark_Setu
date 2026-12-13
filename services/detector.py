@@ -85,6 +85,14 @@ class SmartScamDetector:
             r'(?i)\b(share|tell|send|read\s*out|forward)\s*(your)?\s*(otp|one\s*time\s*password|verification\s*code)\b',
             r'(?i)\b(otp\s*bhejo|otp\s*batao|share\s*otp)\b'
         ],
+        'echallan_govt_scam': [
+            r'(?i)\b(e[\-\s]?challan|parivahan|vahan|traffic\s*challan|pm[\-\s]?kisan|itr\s*refund)\b.*\b(\.apk|download|verify\s*now|http)\b',
+            r'(?i)(ई-चालान|ट्रैफिक\s*चालान|पीएम\s*किसान|सब्सिडी)\s*(एपीके|डाउनलोड|अंतिम\s*चेतावनी)'
+        ],
+        'courier_customs_scam': [
+            r'(?i)\b(india\s*post|indiapost|fedex|bluedart|delhivery|dhl)\b.*\b(incomplete\s*address|customs|held|seized|re[\-\s]?schedule)\b',
+            r'(?i)(भारतीय\s*डाक|पार्सल|कस्टम्स)\s*(रुका\s*हुआ|पता\s*अधूरा|अवैध)'
+        ],
         'suspicious_link': [
             r'(?i)https?:\/\/(?!www\.(onlinesbi\.sbi|hdfcbank\.com|icicibank\.com|axisbank\.com|punjabnationalbank\.in|bankofbaroda\.in|canarabank\.com|paytm\.com|phonepe\.com|bhimupi\.org\.in|npci\.org\.in|sbi\.co\.in))[a-zA-Z0-9\.\-\_\/]+\.(top|xyz|click|live|club|site|online|pw|vip|apk|link|work|loan|support|cc)\b',
             r'(?i)https?:\/\/bit\.ly\/[^\s]+',
@@ -129,7 +137,9 @@ class SmartScamDetector:
         'bank_ifsc_mismatch': 88,
         'sender_bank_mismatch': 86,
         'official_domain_mismatch': 88,
-        'promotional_header_security_claim': 85
+        'promotional_header_security_claim': 85,
+        'echallan_govt_scam': 85,
+        'courier_customs_scam': 82
     }
 
     @classmethod

@@ -545,3 +545,9 @@
     font-size: 2rem;
   }
 }
+
+.risk-filter-btn.active {
+  background-color: var(--brand-navy);
+  color: #FFFFFF;
+  border-color: var(--brand-navy);
+}

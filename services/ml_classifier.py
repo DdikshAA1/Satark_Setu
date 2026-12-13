@@ -62,6 +62,12 @@ TRAINING_DATA = [
     ("Bank customer care: Install AnyDesk app and share 9-digit code to complete pending transaction refund.", 1),
     ("Customer support: Download TeamViewer QuickSupport to update your credit card limit immediately.", 1),
 
+    # Modern Indian e-Challan, Courier Customs & Govt Subsidy Scams
+    ("Vahan Traffic e-Challan Alert: Fine of Rs 500 pending on vehicle. Download Parivahan_eChallan.apk immediately to avoid court summons.", 1),
+    ("India Post / FedEx Alert: Your parcel has incomplete address and customs duty pending. Pay Rs 100 verification fee at http://indiapost-track.top", 1),
+    ("PM Kisan Samman Nidhi Yojana Rs 6000 subsidy approved! Download PMKisanBeneficiary.apk to receive money in bank.", 1),
+    ("Income Tax Department: Your ITR refund of Rs 18,450 is pending approval. Verify bank account at http://incometax-refund.xyz", 1),
+
     # Legitimate Bank / Merchant Transaction Notifications
     ("Your A/C XX4589 is debited for INR 1,500.00 on 24-Nov-26 by UPI/334455667788/Swiggy. Available Bal: INR 35,420.50. - HDFC Bank", 0),
     ("Rs 450.00 debited from your A/C 9876 on 23-Nov-26 through UPI. Bal: Rs 12,300. If not done by you, SMS BLOCK to 567676 - SBI", 0),
@@ -74,7 +80,9 @@ TRAINING_DATA = [
     ("Dear customer, salary of Rs 65,000 has been credited to your account XX7788 on 31-Oct-2026. Ref: SAL/OCT/2026.", 0),
     ("Rs 50.00 paid to Metro Rail UPI. Available balance in SBI Account XX5544 is Rs 8,430. Call 1800112211 for queries.", 0),
     ("Your request for cheque book for A/C XX3322 has been received and will be dispatched within 3 working days. - PNB", 0),
-    ("INR 12,000 transferred to Ramesh via NEFT with Ref UTR N334455221. Available balance INR 44,200. - Axis Bank", 0)
+    ("INR 12,000 transferred to Ramesh via NEFT with Ref UTR N334455221. Available balance INR 44,200. - Axis Bank", 0),
+    ("Sent Rs.320.00 from Kotak Bank AC X6789 to zomato@okaxis via UPI Ref 431209876543. Avl Bal Rs.19,450.00.", 0),
+    ("Your Canara Bank A/C XX9012 is credited with INR 2,500.00 by IMPS/411223344. Clear Bal: INR 15,820.00.", 0)
 ]
 
 class ScamClassifier:

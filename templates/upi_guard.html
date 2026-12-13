@@ -69,6 +69,11 @@
           🎉 {{ 'कैशबैक कलेक्ट रिक्वेस्ट' if current_lang == 'hi' else 'Cashback Collect Request' }}
         </button>
         <button type="button" class="sample-pill sample-upi-pill"
+          data-text="upi://pay?pa=cashback-claim@ybl&pn=FestivalReward&am=2500&tn=Enter%20UPI%20PIN%20to%20receive%20cashback"
+          data-vpa="" data-amt="">
+          🔗 {{ 'QR पेलोड (upi://pay)' if current_lang == 'hi' else 'QR Intent URI (upi://pay)' }}
+        </button>
+        <button type="button" class="sample-pill sample-upi-pill"
           data-text="Swiggy food order payment checkout via UPI Gateway." data-vpa="swiggy@hdfcbank" data-amt="480">
           🍔 {{ 'सामान्य सुरक्षित भुगतान' if current_lang == 'hi' else 'Legitimate Swiggy Checkout' }}
         </button>

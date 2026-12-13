@@ -147,7 +147,7 @@ def get_dashboard_stats():
         SELECT id, analysis_type, snippet_masked, risk_level, risk_score, category, created_at
         FROM analysis_logs
         ORDER BY created_at DESC
-        LIMIT 8
+        LIMIT 25
     ''')
     recent_history = [dict(row) for row in cursor.fetchall()]
 

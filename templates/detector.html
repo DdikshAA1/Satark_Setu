@@ -34,6 +34,9 @@
         <button type="button" class="sample-pill" data-sender="+91 9123456789" data-sample="Cyber Crime Branch: A digital arrest warrant has been issued in your name for illegal parcel. Connect on WhatsApp video call immediately.">
           🚨 {{ 'डिजिटल अरेस्ट' if current_lang == 'hi' else 'Digital Arrest Call' }}
         </button>
+        <button type="button" class="sample-pill" data-sender="+91 9811223344" data-sample="Vahan Traffic e-Challan Alert: Fine Rs 500 pending. Download Parivahan_eChallan.apk at http://echallan-pay.top to avoid court summons.">
+          🚔 {{ 'ई-चालान APK' if current_lang == 'hi' else 'e-Challan APK Scam' }}
+        </button>
         <button type="button" class="sample-pill" data-sender="AD-HDFCBK-S" data-ifsc="HDFC0000240" data-sample="Your A/C XX4589 is debited for INR 1,500.00 on 24-Nov-26 by UPI/334455667788/Swiggy. Available Bal: INR 35,420.50. - HDFC Bank">
           ✅ {{ 'वैध बैंक अलर्ट (TRAI + RBI Live)' if current_lang == 'hi' else 'Verified Bank (TRAI + RBI Live)' }}
         </button>
@@ -60,7 +63,14 @@
             </label>
             <span style="font-size: 11px; color: var(--brand-teal); font-weight: 600;">{{ 'लाइव RBI जांच' if current_lang == 'hi' else 'Live RBI Check' }}</span>
           </div>
-          <input type="text" id="ifscInput" class="form-control" maxlength="11" placeholder="{{ 'उदा: HDFC0000240, SBIN0000691' if current_lang == 'hi' else 'e.g. HDFC0000240, SBIN0000691' }}" style="font-family: monospace; font-size: 13.5px; text-transform: uppercase;">
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="ifscInput" class="form-control" maxlength="11" placeholder="{{ 'उदा: HDFC0000240, SBIN0000691' if current_lang == 'hi' else 'e.g. HDFC0000240, SBIN0000691' }}" style="font-family: monospace; font-size: 13.5px; text-transform: uppercase;">
+            <button type="button" id="verifyIfscBtn" class="btn btn-secondary btn-sm" style="white-space: nowrap;">
+              <i data-lucide="check-circle" style="width: 13px; height: 13px;"></i>
+              <span>{{ 'जांचें' if current_lang == 'hi' else 'Verify' }}</span>
+            </button>
+          </div>
+          <div id="ifscQuickPreview" style="font-size: 11.5px; margin-top: 5px; display: none;"></div>
         </div>
       </div>
       <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: -8px; margin-bottom: 12px;">

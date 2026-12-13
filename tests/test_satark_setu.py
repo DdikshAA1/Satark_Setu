@@ -325,6 +325,27 @@ class TestSatarkSetu(unittest.TestCase):
         self.assertTrue(ver_json['success'])
         self.assertTrue(ver_json['data']['sender_verification']['is_registered_bank_header'])
 
+    def test_28_echallan_and_courier_scams(self):
+        msg1 = "Vahan Traffic e-Challan Alert: Fine Rs 500 pending. Download Parivahan_eChallan.apk at http://echallan-pay.top"
+        res1 = SmartScamDetector.analyze_message(msg1, lang='en', allow_network=False)
+        self.assertEqual(res1['risk_level'], 'HIGH')
+        self.assertIn('echallan_govt_scam', res1['indicators'])
+
+        msg2 = "India Post Alert: Your parcel has incomplete address and customs held. Pay Rs 100 at http://indiapost-track.top"
+        res2 = SmartScamDetector.analyze_message(msg2, lang='en', allow_network=False)
+        self.assertEqual(res2['risk_level'], 'HIGH')
+        self.assertIn('courier_customs_scam', res2['indicators'])
+
+    def test_29_upi_qr_intent_uri_parsing(self):
+        qr_uri = "upi://pay?pa=cashback-claim@ybl&pn=FestivalReward&am=2500&tn=Enter%20UPI%20PIN%20to%20receive%20cashback"
+        res = UPIFraudGuard.evaluate_upi_request(qr_uri, lang='en', allow_network=False)
+        self.assertEqual(res['risk_level'], 'HIGH')
+        self.assertIn('pin_to_receive', res['indicators'])
+        self.assertIsNotNone(res['parsed_upi_intent'])
+        self.assertEqual(res['parsed_upi_intent']['payee_vpa'], 'cashback-claim@ybl')
+        self.assertEqual(res['parsed_upi_intent']['amount'], '2500')
+        self.assertEqual(res['sponsor_bank_verification']['bank_name'], 'Yes Bank')
+
 if __name__ == '__main__':
     unittest.main()
 

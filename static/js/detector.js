@@ -10,6 +10,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const messageInput = document.getElementById('messageInput');
   const senderInput = document.getElementById('senderInput');
   const ifscInput = document.getElementById('ifscInput');
+  const verifyIfscBtn = document.getElementById('verifyIfscBtn');
+  const ifscQuickPreview = document.getElementById('ifscQuickPreview');
   const submitBtn = document.getElementById('analyzeBtn');
   const clearBtn = document.getElementById('clearBtn');
   const resultPanel = document.getElementById('analysisResultPanel');
@@ -17,6 +19,53 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!form || !messageInput) return;
 
   const currentLang = SatarkApp.getLang();
+
+  async function runQuickIfscLookup(code) {
+    if (!ifscQuickPreview) return;
+    const clean = (code || '').trim().toUpperCase();
+    if (!clean) {
+      ifscQuickPreview.style.display = 'none';
+      return;
+    }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(clean)) {
+      ifscQuickPreview.style.display = 'block';
+      ifscQuickPreview.style.color = '#902626';
+      ifscQuickPreview.textContent = currentLang === 'hi' ? 'अमान्य IFSC प्रारूप (11 अक्षर आवश्यक, जैसे HDFC0000240)' : 'Invalid IFSC format (11 chars expected, e.g. HDFC0000240)';
+      return;
+    }
+    ifscQuickPreview.style.display = 'block';
+    ifscQuickPreview.style.color = 'var(--text-muted)';
+    ifscQuickPreview.textContent = currentLang === 'hi' ? 'आरबीआई डेटाबेस से सत्यापन जारी...' : 'Checking RBI IFSC directory...';
+
+    try {
+      const res = await fetch(`/api/bank/verify?ifsc=${encodeURIComponent(clean)}`);
+      const payload = await res.json();
+      const rec = payload.data && payload.data.ifsc_lookup;
+      if (rec && rec.valid === true) {
+        ifscQuickPreview.style.color = '#1F6E5F';
+        ifscQuickPreview.innerHTML = `<strong>${rec.bank}</strong> &bull; ${rec.branch} (${rec.city || rec.state || 'India'}) &bull; UPI: ${rec.upi ? 'Active' : 'No'}`;
+      } else if (rec && rec.valid === false) {
+        ifscQuickPreview.style.color = '#902626';
+        ifscQuickPreview.textContent = rec.reason || 'IFSC not found in official RBI directory.';
+      } else {
+        ifscQuickPreview.style.color = 'var(--text-muted)';
+        ifscQuickPreview.textContent = (rec && rec.reason) || 'Unable to verify IFSC offline.';
+      }
+    } catch (e) {
+      ifscQuickPreview.style.display = 'none';
+    }
+  }
+
+  if (verifyIfscBtn && ifscInput) {
+    verifyIfscBtn.addEventListener('click', () => runQuickIfscLookup(ifscInput.value));
+    ifscInput.addEventListener('input', () => {
+      if (ifscInput.value.trim().length === 11) {
+        runQuickIfscLookup(ifscInput.value);
+      } else if (ifscQuickPreview && ifscInput.value.trim().length === 0) {
+        ifscQuickPreview.style.display = 'none';
+      }
+    });
+  }
 
   // Load sample messages
   document.querySelectorAll('.sample-pill').forEach(btn => {
@@ -28,6 +77,11 @@ document.addEventListener('DOMContentLoaded', () => {
         messageInput.value = sampleText;
         if (senderInput) senderInput.value = sampleSender || '';
         if (ifscInput) ifscInput.value = sampleIfsc || '';
+        if (sampleIfsc) {
+          runQuickIfscLookup(sampleIfsc);
+        } else if (ifscQuickPreview) {
+          ifscQuickPreview.style.display = 'none';
+        }
         messageInput.focus();
         SatarkApp.showToast(currentLang === 'hi' ? 'नमूना संदेश एवं बैंक विवरण लोड किया गया!' : 'Sample message & bank details loaded!', 'info');
       }
@@ -39,6 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
       messageInput.value = '';
       if (senderInput) senderInput.value = '';
       if (ifscInput) ifscInput.value = '';
+      if (ifscQuickPreview) ifscQuickPreview.style.display = 'none';
       if (resultPanel) resultPanel.classList.remove('visible');
       messageInput.focus();
     });

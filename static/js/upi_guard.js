@@ -166,6 +166,19 @@ document.addEventListener('DOMContentLoaded', () => {
         <div style="font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
           <span>${data.sponsor_bank_verification && data.sponsor_bank_verification.known_institution ? `${currentLang === 'hi' ? 'पंजीकृत NPCI प्रायोजक बैंक:' : 'Sponsor Bank:'} <strong>${data.sponsor_bank_verification.bank_name}</strong> (${data.sponsor_bank_verification.upi_handle})${data.sponsor_bank_verification.live_verified ? ' • Live RBI Verified' : ''}` : (currentLang === 'hi' ? 'NPCI UPI दिशानिर्देशों के आधार पर सत्यापित।' : 'Evaluated against NPCI UPI safety indicators.')}</span>
         </div>
+        ${data.parsed_upi_intent ? `
+          <div style="margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #F8F9FA; border: 1px solid var(--border-subtle); font-size: 12px;">
+            <strong style="color: var(--brand-navy); display: block; margin-bottom: 4px;">
+              ${currentLang === 'hi' ? 'डिकोड किया गया QR / UPI लिंक विवरण:' : 'Decoded UPI QR Intent Payload:'}
+            </strong>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;">
+              <div><span style="color: var(--text-muted);">Payee VPA:</span> <strong style="font-family: monospace;">${data.parsed_upi_intent.payee_vpa || 'N/A'}</strong></div>
+              <div><span style="color: var(--text-muted);">Payee Name:</span> <strong>${data.parsed_upi_intent.payee_name || 'N/A'}</strong></div>
+              <div><span style="color: var(--text-muted);">Amount:</span> <strong>${data.parsed_upi_intent.amount ? 'INR ' + data.parsed_upi_intent.amount : 'Not Set'}</strong></div>
+              <div><span style="color: var(--text-muted);">Note (tn):</span> <strong>${data.parsed_upi_intent.note || 'None'}</strong></div>
+            </div>
+          </div>
+        ` : ''}
       </div>
 
       <!-- UPI SEND vs RECEIVE CARDINAL RULE BANNER -->

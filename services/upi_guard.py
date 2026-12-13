@@ -7,7 +7,8 @@ Reinforces the foundational UPI Safety Golden Rule:
 """
 
 import re
-from typing import Dict, Any, List
+from urllib.parse import urlparse, parse_qs
+from typing import Dict, Any, List, Optional
 from services.nba_engine import NextBestActionEngine
 from services.localization import get_text, get_indicator_label, get_category_label
 from services.live_bank_verifier import LiveBankDataClient
@@ -54,6 +55,28 @@ class UPIFraudGuard:
     }
 
     @classmethod
+    def parse_upi_intent_uri(cls, text: str) -> Optional[Dict[str, str]]:
+        """Parse a raw upi://pay?pa=...&pn=...&am=...&tn=... QR intent payload."""
+        if not text:
+            return None
+        m = re.search(r'(upi://pay\?[^\s]+)', text.strip(), re.IGNORECASE)
+        if not m:
+            return None
+        try:
+            parsed = urlparse(m.group(1))
+            qs = parse_qs(parsed.query)
+            return {
+                'raw_uri': m.group(1),
+                'payee_vpa': (qs.get('pa', [''])[0] or '').strip(),
+                'payee_name': (qs.get('pn', [''])[0] or '').strip(),
+                'amount': (qs.get('am', [''])[0] or '').strip(),
+                'note': (qs.get('tn', [''])[0] or '').strip(),
+                'merchant_code': (qs.get('mc', [''])[0] or '').strip()
+            }
+        except Exception:
+            return None
+
+    @classmethod
     def evaluate_upi_request(
         cls,
         text: str,
@@ -63,10 +86,16 @@ class UPIFraudGuard:
         allow_network: bool = True
     ) -> Dict[str, Any]:
         """
-        Evaluate a UPI payment scenario or collect request for fraud indicators
+        Evaluate a UPI payment scenario, raw upi://pay QR URI, or collect request for fraud indicators
         and verify sponsor bank PSP handles against live RBI/NPCI bank records.
         """
-        combined_text = f"{text} {vpa} {amount}".strip()
+        parsed_intent = cls.parse_upi_intent_uri(text)
+        effective_vpa = (vpa or (parsed_intent or {}).get('payee_vpa', '')).strip()
+        effective_amount = (amount or (parsed_intent or {}).get('amount', '')).strip()
+        intent_note = (parsed_intent or {}).get('note', '')
+        intent_name = (parsed_intent or {}).get('payee_name', '')
+
+        combined_text = f"{text} {intent_note} {intent_name} {effective_vpa} {effective_amount}".strip()
         if not combined_text:
             return {
                 'risk_level': 'LOW',
@@ -78,7 +107,8 @@ class UPIFraudGuard:
                 'explanation': 'No UPI request details entered.',
                 'action_plan': NextBestActionEngine.generate_action_plan('upi_pin_trap', 'LOW', [], lang),
                 'golden_rule': get_text('upi_pin_golden_rule', lang),
-                'sponsor_bank_verification': None
+                'sponsor_bank_verification': None,
+                'parsed_upi_intent': None
             }
 
         detected_indicators = []
@@ -90,7 +120,7 @@ class UPIFraudGuard:
                     break
 
         # Check VPA structure and live NPCI sponsor bank handle if provided
-        vpa_clean = vpa.strip().lower()
+        vpa_clean = effective_vpa.lower()
         sponsor_bank_verification = None
         if vpa_clean:
             if not re.match(r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$', vpa_clean):
@@ -192,6 +222,7 @@ class UPIFraudGuard:
             'explanation': explanation,
             'action_plan': action_plan,
             'golden_rule': get_text('upi_pin_golden_rule', lang),
-            'sponsor_bank_verification': sponsor_bank_verification
+            'sponsor_bank_verification': sponsor_bank_verification,
+            'parsed_upi_intent': parsed_intent
         }
 
